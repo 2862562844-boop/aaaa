@@ -93,6 +93,8 @@
   .code-head .first-name{font-size:18px;font-weight:700;text-align:center;}
   .code-head .combo{font-size:13.5px;color:var(--sub);line-height:1.7;margin-top:8px;text-align:center;}
 
+  .report{font-size:14px;line-height:1.85;color:var(--ink);text-align:left;}
+
   .radar-wrap{display:flex;justify-content:center;}
   canvas#radar{width:300px;height:300px;}
 
@@ -195,6 +197,12 @@
         <div class="first-name" id="r-first"></div>
         <div class="combo" id="r-combo"></div>
       </div>
+    </div>
+
+    <!-- 简短报告 -->
+    <div class="card">
+      <h3><span class="ico">📝</span>简短测评报告</h3>
+      <p class="report" id="r-report"></p>
     </div>
 
     <!-- 六型雷达 -->
@@ -466,6 +474,14 @@ function renderResult(){
   $("r-first").textContent=`${first.name} · ${first.tag}`;
   $("r-combo").textContent=`你的兴趣由 ${top3.map(k=>HOLLAND[k].name).join("、")} 主导，属于「${code}」型组合。`;
 
+  const [f,s,th]=top3;
+  const ft=HOLLAND[f], st=s?HOLLAND[s]:null, tht=th?HOLLAND[th]:null;
+  let report=`结合你的作答，${ft.name}倾向最突出`;
+  if(st) report+=`，同时带有${st.name}${tht?`、${tht.name}`:""}的特点`;
+  report+=`。${ft.desc} 你的长处主要在${ft.strengths[0]}、${ft.strengths[1]}；需要留意${ft.risk}`;
+  report+=`择业时可优先考虑下方列出的方向，再结合自己的能力、经历和现实条件综合选择。`;
+  $("r-report").textContent=report;
+
   const starMap=["★★★★★","★★★★☆","★★★☆☆"];
   const tbox=$("r-types"); tbox.innerHTML="";
   top3.forEach((k,idx)=>{
@@ -488,11 +504,11 @@ function renderResult(){
     tbox.appendChild(card);
   });
 
-  const careers=[...new Set(top3.flatMap(k=>HOLLAND[k].careers))].slice(0,6);
+  const careers=[...new Set(top3.flatMap(k=>HOLLAND[k].careers.slice(0,2)))];
   const cbox=$("r-careers"); cbox.innerHTML="";
   careers.forEach(c=>{ const s=document.createElement("span"); s.textContent=c; cbox.appendChild(s); });
 
-  const jobs=[...new Set(top3.flatMap(k=>JOBS[k]))].slice(0,9);
+  const jobs=[...new Set(top3.flatMap(k=>JOBS[k].slice(0,2)))];
   const jbox=$("r-jobs"); jbox.innerHTML="";
   jobs.forEach(j=>{ const s=document.createElement("span"); s.textContent=j; jbox.appendChild(s); });
 
