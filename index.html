@@ -1,28 +1,554 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>世界城市空间分布地图</title>
-  <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/light/main.css">
-  <script src="https://js.arcgis.com/4.28/"></script>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找出你的职业天赋</title>
+<style>
+  :root{
+    --bg:#F4F6FF;
+    --card:#FFFFFF;
+    --ink:#1E2A44;
+    --sub:#6B7690;
+    --line:#E6EDFB;
+    --blue:#5B6CF0;
+    --blue-deep:#3A4BC4;
+    --soft:#ECEEFF;
+    --teal:#17A99B;
+    --radius:18px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:linear-gradient(180deg,#F7F8FF 0%,#EAEFFD 100%);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    display:flex;justify-content:center;
+  }
+  .phone{width:100%;max-width:380px;min-height:100vh;background:linear-gradient(180deg,#F7F8FF 0%,#EAEFFD 100%);position:relative;overflow-x:hidden;overflow-y:auto;}
+
+  /* ===== 天文贴纸层 ===== */
+  .sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+  .sky .st{position:absolute;color:#9DB2F5;opacity:.35;line-height:1;animation:float 6s ease-in-out infinite;}
+  .sky .s1{top:9%;left:8%;font-size:22px;}
+  .sky .s2{top:16%;right:11%;font-size:15px;animation-delay:1s;}
+  .sky .s3{top:11%;right:24%;font-size:20px;animation-delay:2s;}
+  .sky .s4{bottom:22%;left:7%;font-size:24px;animation-delay:.5s;}
+  .sky .s5{bottom:30%;right:8%;font-size:18px;animation-delay:1.6s;}
+  .sky .s6{top:42%;left:5%;font-size:14px;animation-delay:2.4s;}
+  .sky .s7{top:36%;right:5%;font-size:16px;animation-delay:.8s;}
+  .sky .s8{bottom:10%;left:44%;font-size:13px;animation-delay:3s;}
+  @keyframes float{0%,100%{transform:translateY(0) rotate(0);}50%{transform:translateY(-10px) rotate(8deg);}}
+
+  .view{position:relative;z-index:1;display:none;min-height:100vh;padding:28px 20px 34px;flex-direction:column;transition:opacity .28s ease;}
+  .view.active{display:flex;animation:fade .32s ease;}
+  .view.leaving{opacity:0;}
+  @keyframes fade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  /* ===== 引导页（紫色渐变卡片） ===== */
+  .intro{justify-content:center;align-items:center;text-align:center;}
+  .intro-card{width:100%;background:linear-gradient(160deg,#8F7FF2 0%,#6C57E9 55%,#5643D8 100%);border-radius:26px;padding:30px 22px 22px;display:flex;flex-direction:column;align-items:center;gap:16px;box-shadow:0 16px 36px rgba(106,86,232,.28);position:relative;overflow:hidden;}
+  .intro-card .deco{position:absolute;color:rgba(255,255,255,.18);pointer-events:none;}
+  .intro-card .d1{top:16px;left:18px;font-size:18px;}
+  .intro-card .d2{bottom:60px;right:16px;font-size:15px;}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;position:relative;z-index:1;}
+  .tags .tag{font-size:12px;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.30);padding:5px 12px;border-radius:999px;letter-spacing:.5px;}
+  .intro-card h1{color:#fff;font-size:29px;font-weight:800;line-height:1.45;letter-spacing:1px;text-align:center;position:relative;z-index:1;}
+  .intro-card h1 .hl{color:#FFE9A8;}
+  .intro-card p.sub{font-size:13.5px;color:rgba(255,255,255,.9);line-height:1.8;text-align:center;position:relative;z-index:1;}
+  .btn{border:none;cursor:pointer;font-family:inherit;background:var(--blue);color:#fff;font-size:16px;font-weight:600;padding:15px 22px;border-radius:999px;width:100%;transition:opacity .15s,transform .15s;text-align:center;}
+  .btn:active{opacity:.85;transform:scale(.97);}
+  .btn.ghost{background:transparent;color:var(--blue-deep);border:1.5px solid var(--blue);}
+  .btn-pill{width:100%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);color:#fff;letter-spacing:3px;font-size:16px;position:relative;z-index:1;}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);width:100%;margin-top:6px;position:relative;z-index:1;}
+  .stats .stat{display:flex;flex-direction:column;align-items:center;gap:4px;border-right:1px solid rgba(255,255,255,.22);}
+  .stats .stat:last-child{border-right:none;}
+  .stats .stat b{color:#fff;font-size:17px;font-weight:800;}
+  .stats .stat span{color:rgba(255,255,255,.72);font-size:11px;}
+  .btn-row{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:auto;padding-top:24px;}
+
+  /* ===== 答题页 ===== */
+  .quiz-head{display:flex;flex-direction:column;gap:10px;margin-bottom:22px;align-items:center;text-align:center;}
+  .quiz-top{display:flex;justify-content:center;align-items:baseline;}
+  .quiz-top .idx{font-size:14px;color:var(--sub);}
+  .quiz-top .idx b{color:var(--ink);font-size:16px;}
+  .progress{height:8px;border-radius:999px;background:var(--line);overflow:hidden;width:100%;}
+  .progress i{display:block;height:100%;background:var(--blue);border-radius:999px;width:0;transition:width .3s ease;}
+  .q-title{font-size:20px;font-weight:700;line-height:1.5;margin-bottom:22px;text-align:center;}
+  .options{display:flex;flex-direction:column;gap:12px;}
+  .opt{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:16px;font-size:15px;line-height:1.6;text-align:center;font-family:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;transition:border-color .15s,background .15s;}
+  .opt:active{background:var(--soft);}
+  .opt .dot{flex:0 0 24px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);}
+  .opt.selected{border-color:var(--blue);background:var(--soft);}
+  .opt.selected .dot{background:var(--blue);border-color:var(--blue);color:#fff;}
+  .quiz-nav{display:flex;justify-content:center;gap:12px;margin-top:auto;padding-top:22px;}
+  .back-link{background:none;border:none;color:var(--sub);font-size:14px;cursor:pointer;font-family:inherit;padding:10px 0;}
+
+  /* ===== 结果页 ===== */
+  .card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(58,75,196,.07);}
+  .card h3{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;}
+  .card h3 .ico{width:26px;height:26px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:15px;}
+
+  .code-head{text-align:center;margin-bottom:14px;}
+  .code-head .code{font-size:42px;font-weight:800;letter-spacing:6px;color:var(--blue);margin:6px 0;}
+  .code-head .first-name{font-size:18px;font-weight:700;text-align:center;}
+  .code-head .combo{font-size:13.5px;color:var(--sub);line-height:1.7;margin-top:8px;text-align:center;}
+
+  .radar-wrap{display:flex;justify-content:center;}
+  canvas#radar{width:300px;height:300px;}
+
+  .type-card{border:1.5px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px;text-align:center;}
+  .type-card:last-child{margin-bottom:0;}
+  .type-card .t-head{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;}
+  .type-card .t-ico{flex:0 0 46px;width:46px;height:46px;border-radius:14px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:23px;}
+  .type-card .t-name{font-size:16px;font-weight:700;text-align:center;}
+  .type-card .t-tag{font-size:12px;color:var(--blue-deep);margin-top:2px;text-align:center;}
+  .type-card .t-desc{font-size:14px;line-height:1.7;color:var(--ink);margin-bottom:10px;text-align:center;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+  .chips span{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--soft);color:var(--blue-deep);}
+
+  .career-block{margin-top:4px;}
+  .career-block .lab{font-size:13px;font-weight:700;color:var(--teal);margin-bottom:8px;text-align:center;}
+
+  .dim-row{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 0;}
+  .dim-row .name{flex:0 0 86px;font-size:13.5px;text-align:center;}
+  .dim-row .bar{flex:1;height:9px;border-radius:999px;background:var(--line);overflow:hidden;}
+  .dim-row .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),#8B9BF8);}
+  .dim-row .num{flex:0 0 30px;text-align:center;font-size:13px;font-weight:600;}
+
+  .growth li{list-style:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.6;text-align:center;}
+  .growth li:last-child{border-bottom:none;}
+  .growth .g-ico{flex:0 0 30px;height:30px;border-radius:9px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .growth .g-body{flex:1;text-align:center;}
+  .growth .g-name{font-weight:700;font-size:13.5px;text-align:center;}
+  .growth .g-tip{color:var(--sub);font-size:13px;line-height:1.6;text-align:center;}
+
+  .footer-note{font-size:12px;color:var(--sub);text-align:center;margin-top:16px;line-height:1.6;}
+</style>
 </head>
 <body>
+<div class="phone">
 
-<header>
-  <h1>🌍 世界城市空间分布地图应用</h1>
-</header>
+  <!-- 天文贴纸 -->
+  <div class="sky">
+    <span class="st s1">✦</span>
+    <span class="st s2">⋆</span>
+    <span class="st s3">☾</span>
+    <span class="st s4">🪐</span>
+    <span class="st s5">✦</span>
+    <span class="st s6">★</span>
+    <span class="st s7">☄</span>
+    <span class="st s8">⋆</span>
+  </div>
 
-<div id="viewDiv"></div>
+  <!-- 引导页 -->
+  <section class="view intro active" id="view-intro">
+    <div class="intro-card">
+      <span class="deco d1">✦</span>
+      <span class="deco d2">☾</span>
+      <div class="tags">
+        <span class="tag">职业测评</span>
+        <span class="tag">基于霍兰德六型理论</span>
+      </div>
+      <h1>找出你的<br><span class="hl">职业天赋</span></h1>
+      <p class="sub">基于霍兰德 RIASEC 六型理论，从实操、研究、艺术、社会、企业、常规六个方向，找出你更适合的职业领域。</p>
+      <button class="btn btn-pill" id="btn-start">开始探寻</button>
+      <div class="stats">
+        <div class="stat"><b>18</b><span>道题目</span></div>
+        <div class="stat"><b>2′</b><span>约两分钟</span></div>
+        <div class="stat"><b>6</b><span>兴趣类型</span></div>
+        <div class="stat"><b>100%</b><span>结果可分享</span></div>
+      </div>
+    </div>
+  </section>
 
-<div class="basemap-panel">
-  <span>📌 底图切换</span>
-  <button id="btn-gaode-road">高德街道</button>
-  <button id="btn-gaode-img">高德影像</button>
-  <button id="btn-gray">灰色底图</button>
+  <!-- 答题页 -->
+  <section class="view" id="view-quiz">
+    <div class="quiz-head">
+      <div class="quiz-top">
+        <span class="idx">第 <b id="q-now">1</b> / <b id="q-total">18</b> 题</span>
+      </div>
+      <div class="progress"><i id="q-bar"></i></div>
+    </div>
+    <h2 class="q-title" id="q-title"></h2>
+    <div class="options" id="q-options"></div>
+    <div class="quiz-nav">
+      <button class="back-link" id="btn-back">← 返回上一题</button>
+    </div>
+  </section>
+
+  <!-- 结果页 -->
+  <section class="view" id="view-result">
+
+    <!-- 代码卡 -->
+    <div class="card">
+      <div class="code-head">
+        <div class="code" id="r-code"></div>
+        <div class="first-name" id="r-first"></div>
+        <div class="combo" id="r-combo"></div>
+      </div>
+    </div>
+
+    <!-- 六型雷达 -->
+    <div class="card">
+      <h3><span class="ico">📊</span>六型兴趣图谱</h3>
+      <div class="radar-wrap"><canvas id="radar" width="600" height="600"></canvas></div>
+    </div>
+
+    <!-- 前三型详解 -->
+    <div class="card">
+      <h3><span class="ico">⭐</span>你的主导兴趣类型</h3>
+      <div id="r-types"></div>
+    </div>
+
+    <!-- 适合职业方向 -->
+    <div class="card career-block">
+      <div class="lab">✓ 你可能适合的方向</div>
+      <div class="chips" id="r-careers"></div>
+    </div>
+
+    <!-- 具体可参考职业 -->
+    <div class="card career-block">
+      <div class="lab">💼 具体可参考的职业</div>
+      <div class="chips" id="r-jobs"></div>
+    </div>
+
+    <!-- 六型全景排序 -->
+    <div class="card">
+      <h3><span class="ico">📋</span>六型兴趣详情</h3>
+      <div id="r-detail-list"></div>
+    </div>
+
+    <!-- 成长提示 -->
+    <div class="card">
+      <h3><span class="ico">🌱</span>可以留意的方向</h3>
+      <ul class="growth" id="r-growth"></ul>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="btn-retake">重测一次</button>
+    </div>
+    <p class="footer-note">本测试为兴趣倾向参考，职业选择请结合能力、经历与现实条件综合判断。</p>
+  </section>
+
 </div>
 
-<script src="app.js"></script>
+<script>
+/* ===== 霍兰德六型（雷达顺时针 R-I-A-S-E-C） ===== */
+const TYPES = ["R","I","A","S","E","C"];
+
+const HOLLAND = {
+  R:{name:"现实型", tag:"实操实干者", ico:"🔧",
+    desc:"偏好具体、可动手的任务，喜欢使用工具、机器并与实物打交道；做事踏实稳重、执行力强，不太擅长空谈和复杂社交。",
+    strengths:["动手能力强，动作协调稳妥","做事脚踏实地，专注完成具体任务","能把实物和设备打理到位"],
+    careers:["工程技术","机械维修","建筑施工","园艺农业","交通运输","设备运维","厨师技工","摄影制图","体育竞技"],
+    risk:"不善言辞应酬，对抽象理论和人际博弈耐心有限。"},
+  I:{name:"研究型", tag:"思辨探索者", ico:"🔬",
+    desc:"抽象思维和好奇心强，喜欢独立观察、分析、推理和钻研未知；追求理性、精准与真相，排斥重复机械的事务。",
+    strengths:["善于逻辑分析和问题拆解","求知欲强，能独立深入钻研","判断理性，擅长从信息中提炼规律"],
+    careers:["科研人员","数据分析","程序员算法","医学科研","金融分析","数理统计","地质勘测","学术研究"],
+    risk:"有时过于理论化，动手落地和人际表达可以再加强。"},
+  A:{name:"艺术型", tag:"创意表达者", ico:"🎨",
+    desc:"想象力丰富、审美敏锐、情感细腻，崇尚自由灵活，反感刻板规则和标准流程；擅长创意输出与视觉、文字表达。",
+    strengths:["点子多，有独特审美","表达富有感染力，联想力强","不满足照搬模板，对美有判断力"],
+    careers:["平面/UI设计","插画艺术","影视编导","文案策划","新媒体创作","播音主持","服装设计","文创艺术"],
+    risk:"容易随性，对刻板重复和精细规范事务耐心不足。"},
+  S:{name:"社会型", tag:"助人沟通者", ico:"🤝",
+    desc:"共情力强、待人友善，擅长倾听、沟通与协作，乐于帮助和服务他人；喜欢与人互动的团队场景，责任心和耐心突出。",
+    strengths:["容易理解他人感受，善于倾听协调","愿意付出和帮助别人","团队适配性好，沟通亲切有耐心"],
+    careers:["教师培训","心理咨询","医护护理","人力资源","社会工作","客户服务","公关对接","社区服务"],
+    risk:"有时过度顾及他人，容易忽略自己的目标和边界。"},
+  E:{name:"企业型", tag:"领导开拓者", ico:"🚀",
+    desc:"目标感强、敢于竞争，擅长表达说服、统筹管理和资源整合；有魄力、抗压能力强，追求成果落地和价值实现。",
+    strengths:["有主见、敢拍板，擅长说服带动他人","目标明确，推进力强","乐于开拓，善于整合资源"],
+    careers:["企业管理","市场营销","销售商务","品牌运营","创业经营","公关谈判","项目统筹","投融资"],
+    risk:"有时略显强势，对细致耐心的事务容易缺乏兴趣。"},
+  C:{name:"常规型", tag:"严谨秩序者", ico:"📋",
+    desc:"做事严谨细致、自律有序，擅长整理归纳、流程落地和数据统筹；遵守规则、责任心强，偏爱稳定规范的工作模式。",
+    strengths:["细心有条理，善于整理归档和数据处理","遵守规范，执行到位","稳定可靠，注重细节和准确"],
+    careers:["财务会计","行政文职","档案管理","人事考勤","审计统计","银行柜员","法务助理","资料整理"],
+    risk:"偏保守稳妥，对冒险创新和开放模糊的任务不太适应。"}
+};
+
+/* ===== 各型具体可参考职业岗位 ===== */
+const JOBS = {
+  R:["机械工程师","维修技师","建筑施工员","园艺/农业技术员","驾驶员/机务","设备运维工程师","厨师","电工技工","测绘员","摄影师","运动员/教练","宠物护理员"],
+  I:["科研助理","数据分析师","软件/算法工程师","医生/医学检验","金融分析师","统计专员","地质勘测员","高校研究人员","产品研究员","实验室技术员"],
+  A:["平面设计师","UI设计师","插画师","影视编导/剪辑","文案策划","新媒体编辑","播音主持","服装设计师","文创设计师","音乐创作"],
+  S:["中小学教师","培训讲师","心理咨询师","护士/护理员","人力资源专员","社会工作者","客服专员","公关专员","社区工作者","辅导员/幼师"],
+  E:["项目经理/主管","市场营销专员","销售/商务代表","品牌运营","创业经营者","公关谈判","投融资经理","运营负责人","渠道拓展","行政经理"],
+  C:["会计/出纳","行政文员","档案管理员","人事考勤专员","审计/统计员","银行柜员","法务助理","数据录入/资料员","仓管员","财务助理"]
+};
+
+/* ===== 题库（选项 p 为霍兰德型别） ===== */
+const QUESTIONS = [
+  {q:"空闲时你更愿意做什么？", opts:[
+    {t:"动手修理、拆装东西或摆弄工具", p:"R"},
+    {t:"查资料把一个好奇的问题研究明白", p:"I"},
+    {t:"写点东西、画幅画或做个创意作品", p:"A"},
+    {t:"找朋友聊天、帮别人解决点问题", p:"S"}
+  ]},
+  {q:"面对一项任务，你更看重什么？", opts:[
+    {t:"实际能不能做出看得见的成果", p:"R"},
+    {t:"道理和逻辑是否站得住脚", p:"I"},
+    {t:"表达有没有新意和美感", p:"A"},
+    {t:"能不能带动大家一起完成", p:"E"}
+  ]},
+  {q:"下面哪种场景最让你有成就感？", opts:[
+    {t:"把设备、场地打理得运转顺畅", p:"R"},
+    {t:"从一堆信息里分析出规律和结论", p:"I"},
+    {t:"作品被人欣赏、想法得到共鸣", p:"A"},
+    {t:"把繁杂资料整理成规范表格档案", p:"C"}
+  ]},
+  {q:"新加入一个集体，你容易先做什么？", opts:[
+    {t:"熟悉环境里的设备工具和实操流程", p:"R"},
+    {t:"观察大家怎么分工、事情怎么运转", p:"I"},
+    {t:"用聊天或活动拉近和大家的距离", p:"S"},
+    {t:"主动出头牵头、安排节奏", p:"E"}
+  ]},
+  {q:"选课程或活动，你更被哪类吸引？", opts:[
+    {t:"实验、实训、户外实操类", p:"R"},
+    {t:"科研、调研、逻辑推理类", p:"I"},
+    {t:"教学、志愿、助人服务类", p:"S"},
+    {t:"规范流程、数据整理类事务", p:"C"}
+  ]},
+  {q:"团队出方案，你擅长的部分是？", opts:[
+    {t:"亲自把关实操环节和成品质量", p:"R"},
+    {t:"打磨呈现方式和创意表达", p:"A"},
+    {t:"倾听照顾团队成员的感受", p:"S"},
+    {t:"排优先级、推动大家执行下去", p:"E"}
+  ]},
+  {q:"朋友遇到困难，你更倾向怎么做？", opts:[
+    {t:"直接帮他把能做的实操事处理掉", p:"R"},
+    {t:"陪他做点轻松有趣的事换换心情", p:"A"},
+    {t:"陪他表达情绪、倾听疏导", p:"S"},
+    {t:"帮他把待办事项列成清单理顺", p:"C"}
+  ]},
+  {q:"你更愿意长期待在哪种环境？", opts:[
+    {t:"能持续练一门手艺或技术", p:"R"},
+    {t:"氛围自由、鼓励个性表达的创作环境", p:"A"},
+    {t:"目标明确、有晋升和竞争空间", p:"E"},
+    {t:"有明确规范、流程清晰的事务岗", p:"C"}
+  ]},
+  {q:"规划一件事，你习惯怎么做？", opts:[
+    {t:"先备好工具材料，边做边调整", p:"R"},
+    {t:"找朋友商量、听听别人的意见", p:"S"},
+    {t:"定方向、争取资源把事推开", p:"E"},
+    {t:"列清单按规范流程逐项落实", p:"C"}
+  ]},
+  {q:"看一份作品或方案，你最先关注？", opts:[
+    {t:"论证和数据是否严谨可靠", p:"I"},
+    {t:"观感、创意和氛围打不打动人", p:"A"},
+    {t:"有没有顾及相关人的感受", p:"S"},
+    {t:"目标是否清晰、能不能带队落地", p:"E"}
+  ]},
+  {q:"压力大时你怎么回血？", opts:[
+    {t:"看书钻研一个感兴趣的问题", p:"I"},
+    {t:"创作、听音乐或看艺术内容", p:"A"},
+    {t:"找朋友聚一聚、聊聊天", p:"S"},
+    {t:"把桌面和资料收拾整齐", p:"C"}
+  ]},
+  {q:"一项重复的日常事务，你会怎么做？", opts:[
+    {t:"想想背后能不能优化出规律", p:"I"},
+    {t:"琢磨能不能做得更好看、更舒服", p:"A"},
+    {t:"争取机会、做出亮眼的成果", p:"E"},
+    {t:"按规范仔细核对，保证不出错", p:"C"}
+  ]},
+  {q:"如果带一个小项目，你主要靠什么？", opts:[
+    {t:"拆解问题、设定判断标准", p:"I"},
+    {t:"协调好成员之间的配合", p:"S"},
+    {t:"果断决策、把控大局方向", p:"E"},
+    {t:"整理流程、把资料事项归档清楚", p:"C"}
+  ]},
+  {q:"与人合作时，你的强项是？", opts:[
+    {t:"活跃气氛、贡献新鲜想法", p:"A"},
+    {t:"配合完成对人服务的环节", p:"S"},
+    {t:"对外对接、谈下合作或资源", p:"E"},
+    {t:"维护台账和记录的准确完整", p:"C"}
+  ]},
+  {q:"回顾自己做得好的事，多半靠什么？", opts:[
+    {t:"踏实肯干、手上功夫过硬", p:"R"},
+    {t:"条理清晰、推理到位", p:"I"},
+    {t:"灵感和独特表达", p:"A"},
+    {t:"待人耐心、容易被信任", p:"S"}
+  ]},
+  {q:"下面哪类角色你更想担任？", opts:[
+    {t:"技术实操骨干，把专业活做精", p:"R"},
+    {t:"研究分析人员，把问题钻透", p:"I"},
+    {t:"创意内容产出者，做出有风格的作品", p:"A"},
+    {t:"组织者负责人，带领团队拿结果", p:"E"}
+  ]},
+  {q:"在集体事务里，你更常做什么？", opts:[
+    {t:"配合完成具体执行任务，交付靠谱", p:"R"},
+    {t:"牵头分工、调动成员积极性", p:"E"},
+    {t:"帮同学同事解决实际困难", p:"S"},
+    {t:"把资料和事项归档整理清楚", p:"C"}
+  ]},
+  {q:"选一份长期工作，你最看重什么？", opts:[
+    {t:"有钻研空间、能接触新课题", p:"I"},
+    {t:"自由发挥、按自己风格创作", p:"A"},
+    {t:"帮助他人、服务群体的工作", p:"S"},
+    {t:"开拓市场、经营推进的岗位", p:"E"}
+  ]}
+];
+
+/* ===== 状态与视图 ===== */
+const state = { idx:0, answers:new Array(QUESTIONS.length).fill(null) };
+const $ = id => document.getElementById(id);
+const views = { intro:$("view-intro"), quiz:$("view-quiz"), result:$("view-result") };
+
+function show(name){
+  const cur=document.querySelector(".view.active");
+  const next=views[name];
+  const switchPage=()=>{
+    Object.values(views).forEach(v=>v.classList.remove("active","leaving"));
+    next.classList.add("active");
+    window.scrollTo(0,0);
+  };
+  if(cur && cur!==next){
+    cur.classList.add("leaving");
+    setTimeout(switchPage,280);
+  }else{
+    switchPage();
+  }
+}
+
+$("btn-start").addEventListener("click", ()=>{ state.idx=0; renderQuiz(); show("quiz"); });
+
+function renderQuiz(){
+  const i=state.idx, q=QUESTIONS[i];
+  $("q-now").textContent=i+1;
+  $("q-total").textContent=QUESTIONS.length;
+  $("q-bar").style.width=(i/QUESTIONS.length*100)+"%";
+  $("q-title").textContent=q.q;
+  const box=$("q-options"); box.innerHTML="";
+  q.opts.forEach((op,oi)=>{
+    const b=document.createElement("button");
+    b.className="opt"+(state.answers[i]===oi?" selected":"");
+    b.innerHTML=`<span class="dot">${"ABCD"[oi]}</span><span>${op.t}</span>`;
+    b.addEventListener("click",()=>{
+      state.answers[i]=oi;
+      $("q-bar").style.width=((i+1)/QUESTIONS.length*100)+"%";
+      if(i<QUESTIONS.length-1){ state.idx=i+1; renderQuiz(); }
+      else{ renderResult(); show("result"); }
+    });
+    box.appendChild(b);
+  });
+  $("btn-back").style.visibility=i===0?"hidden":"visible";
+}
+$("btn-back").addEventListener("click",()=>{ if(state.idx>0){ state.idx--; renderQuiz(); } });
+
+function compute(){
+  const score={R:0,I:0,A:0,S:0,E:0,C:0};
+  QUESTIONS.forEach((q,i)=>{
+    const oi=state.answers[i]; if(oi===null) return;
+    score[q.opts[oi].p]++;
+  });
+  const sorted=Object.keys(score).sort((a,b)=>score[b]-score[a]);
+  return { score, sorted };
+}
+
+function renderResult(){
+  const { score, sorted } = compute();
+  const top3=sorted.slice(0,3);
+  const code=top3.join("");
+  const first=HOLLAND[top3[0]];
+
+  $("r-code").textContent=code;
+  $("r-first").textContent=`${first.name} · ${first.tag}`;
+  $("r-combo").textContent=`你的兴趣由 ${top3.map(k=>HOLLAND[k].name).join("、")} 主导，属于「${code}」型组合。`;
+
+  const tbox=$("r-types"); tbox.innerHTML="";
+  top3.forEach(k=>{
+    const t=HOLLAND[k];
+    const card=document.createElement("div"); card.className="type-card";
+    card.innerHTML=`
+      <div class="t-head">
+        <div class="t-ico">${t.ico}</div>
+        <div>
+          <div class="t-name">${k} ${t.name}</div>
+          <div class="t-tag">${t.tag}</div>
+        </div>
+      </div>
+      <div class="t-desc">${t.desc}</div>
+      <div class="chips">${t.strengths.map(s=>`<span>${s}</span>`).join("")}</div>`;
+    tbox.appendChild(card);
+  });
+
+  const careers=[...new Set(top3.flatMap(k=>HOLLAND[k].careers))];
+  const cbox=$("r-careers"); cbox.innerHTML="";
+  careers.forEach(c=>{ const s=document.createElement("span"); s.textContent=c; cbox.appendChild(s); });
+
+  const jobs=[...new Set(top3.flatMap(k=>JOBS[k]))];
+  const jbox=$("r-jobs"); jbox.innerHTML="";
+  jobs.forEach(j=>{ const s=document.createElement("span"); s.textContent=j; jbox.appendChild(s); });
+
+  const max=Math.max(...Object.values(score),1);
+  const list=$("r-detail-list"); list.innerHTML="";
+  sorted.forEach(k=>{
+    const t=HOLLAND[k];
+    const row=document.createElement("div"); row.className="dim-row";
+    row.innerHTML=`<span class="name">${k} ${t.name}</span>
+      <span class="bar"><i style="width:${score[k]/max*100}%"></i></span>
+      <span class="num">${score[k]}</span>`;
+    list.appendChild(row);
+  });
+
+  const low=sorted.slice(-2).reverse();
+  const grow=$("r-growth"); grow.innerHTML="";
+  low.forEach(k=>{
+    const t=HOLLAND[k];
+    const li=document.createElement("li");
+    li.innerHTML=`<div class="g-ico">${t.ico}</div>
+      <div class="g-body"><div class="g-name">${k} ${t.name}</div><div class="g-tip">${t.risk}</div></div>`;
+    grow.appendChild(li);
+  });
+
+  drawRadar(score, max);
+}
+
+/* ===== 六边雷达 ===== */
+function drawRadar(score, max){
+  const cv=$("radar"), ctx=cv.getContext("2d");
+  const W=cv.width, cx=W/2, cy=W/2, R=150;
+  ctx.clearRect(0,0,W,W);
+  const n=TYPES.length, angle=k=>-Math.PI/2+k*2*Math.PI/n;
+  [1,0.66,0.33].forEach(level=>{
+    ctx.beginPath();
+    TYPES.forEach((_,k)=>{
+      const x=cx+Math.cos(angle(k))*R*level, y=cy+Math.sin(angle(k))*R*level;
+      k===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.closePath(); ctx.strokeStyle="#E6EDFB"; ctx.lineWidth=1.5; ctx.stroke();
+  });
+  TYPES.forEach((d,k)=>{
+    const x=cx+Math.cos(angle(k))*R, y=cy+Math.sin(angle(k))*R;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y); ctx.strokeStyle="#E6EDFB"; ctx.stroke();
+    const lx=cx+Math.cos(angle(k))*(R+44), ly=cy+Math.sin(angle(k))*(R+44);
+    ctx.fillStyle="#1E2A44"; ctx.font="24px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(`${d} ${HOLLAND[d].name}`,lx,ly-12);
+    ctx.fillStyle="#6B7690"; ctx.font="22px sans-serif";
+    ctx.fillText(score[d],lx,ly+14);
+  });
+  ctx.beginPath();
+  TYPES.forEach((d,k)=>{
+    const v=score[d]/max;
+    const x=cx+Math.cos(angle(k))*R*v, y=cy+Math.sin(angle(k))*R*v;
+    k===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  ctx.fillStyle="rgba(91,108,240,.20)"; ctx.fill();
+  ctx.strokeStyle="#5B6CF0"; ctx.lineWidth=3; ctx.stroke();
+  TYPES.forEach((d,k)=>{
+    const v=score[d]/max;
+    const x=cx+Math.cos(angle(k))*R*v, y=cy+Math.sin(angle(k))*R*v;
+    ctx.beginPath(); ctx.arc(x,y,7,0,2*Math.PI); ctx.fillStyle="#5B6CF0"; ctx.fill();
+  });
+}
+
+$("btn-retake").addEventListener("click",()=>{
+  state.idx=0; state.answers=new Array(QUESTIONS.length).fill(null);
+  show("intro");
+});
+</script>
 </body>
 </html>
